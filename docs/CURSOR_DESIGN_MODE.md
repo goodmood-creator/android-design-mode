@@ -46,7 +46,18 @@ Android 畫面不是 DOM，Cursor 無法對 `Button`、`TextView` 做「點一�
 
 若 Android App 主要內容是 **WebView 裡的 H5**，可對該 URL 使用 Cursor 瀏覽器 Design Mode，但那只改網頁，不改原生殼。
 
-## 畫面顯示：兩種模式
+## 網頁上直接操作模擬器
+
+可以。工具列有兩種模式：
+
+| 模式 | 行為 |
+|------|------|
+| **操作**（預設） | screencap：點擊 / 拖曳 → `adb input tap/swipe`；embed：觸控直接進 iframe |
+| **Design Mode** | 覆層攔截點擊，用於選元件、改 UI，不會操作 App |
+
+操作模式下還可用底部「送出文字」輸入 `adb input text`。
+
+## 畫面顯示：兩種串流
 
 | 模式 | 啟動方式 | 說明 |
 |------|----------|------|

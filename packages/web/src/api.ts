@@ -126,3 +126,40 @@ export async function undoPatch(sessionId: string): Promise<{ undone: boolean }>
   const res = await fetch(`${API}/sessions/${sessionId}/undo`, { method: 'POST' });
   return res.json();
 }
+
+export async function sendTap(
+  sessionId: string,
+  x: number,
+  y: number,
+  display: DisplayRect,
+): Promise<void> {
+  await fetch(`${API}/sessions/${sessionId}/input/tap`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ x, y, display }),
+  });
+}
+
+export async function sendSwipe(
+  sessionId: string,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  display: DisplayRect,
+  durationMs = 300,
+): Promise<void> {
+  await fetch(`${API}/sessions/${sessionId}/input/swipe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ x1, y1, x2, y2, display, durationMs }),
+  });
+}
+
+export async function sendText(sessionId: string, text: string): Promise<void> {
+  await fetch(`${API}/sessions/${sessionId}/input/text`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+}

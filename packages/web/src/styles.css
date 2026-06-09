@@ -110,7 +110,7 @@ select {
 }
 
 .overlay.control {
-  cursor: default;
+  cursor: pointer;
 }
 
 .highlight {

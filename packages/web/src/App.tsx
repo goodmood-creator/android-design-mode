@@ -8,6 +8,9 @@ import {
   hitTest,
   proposePatch,
   regionSelect,
+  sendSwipe as apiSwipe,
+  sendTap as apiTap,
+  sendText as apiSendText,
   setFrozen,
   undoPatch,
   type DisplayRect,
@@ -35,7 +38,8 @@ export default function App() {
   const [deviceId, setDeviceId] = useState('');
   const [sessionId, setSessionId] = useState('');
   const [deviceSize, setDeviceSize] = useState({ width: 1080, height: 2400 });
-  const [designMode, setDesignMode] = useState(true);
+  const [designMode, setDesignMode] = useState(false);
+  const [inputText, setInputText] = useState('');
   const [frozen, setFrozenState] = useState(false);
   const [selected, setSelected] = useState<UiElement[]>([]);
   const [sources, setSources] = useState<SourceLocation[]>([]);
@@ -50,6 +54,7 @@ export default function App() {
   );
   const [status, setStatus] = useState('選擇裝置並建立 session');
   const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const controlStart = useRef<{ x: number; y: number } | null>(null);
   const [useEmbed, setUseEmbed] = useState(false);
   const [embedAvailable, setEmbedAvailable] = useState<boolean | null>(null);
 
@@ -177,6 +182,41 @@ export default function App() {
     });
   }
 
+  async function onControlPointerDown(e: React.PointerEvent) {
+    if (designMode || !sessionId || useEmbed) return;
+    const pt = overlayPoint(e);
+    if (!pt) return;
+    controlStart.current = pt;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  async function onControlPointerUp(e: React.PointerEvent) {
+    if (designMode || !sessionId || useEmbed || !controlStart.current) return;
+    const pt = overlayPoint(e);
+    if (!pt) return;
+    const { x: x1, y: y1 } = controlStart.current;
+    controlStart.current = null;
+    const dist = Math.hypot(pt.x - x1, pt.y - y1);
+    try {
+      if (dist < 12) {
+        await apiTap(sessionId, x1, y1, display);
+        setStatus(`點擊 (${Math.round(x1)}, ${Math.round(y1)})`);
+      } else {
+        await apiSwipe(sessionId, x1, y1, pt.x, pt.y, display);
+        setStatus('滑動');
+      }
+    } catch (err) {
+      setStatus(`操作失敗: ${err}`);
+    }
+  }
+
+  async function onSendText() {
+    if (!sessionId || !inputText.trim()) return;
+    await apiSendText(sessionId, inputText.trim());
+    setInputText('');
+    setStatus('已送出文字');
+  }
+
   async function onOverlayPointerUp(e: React.PointerEvent) {
     if (!designMode || !sessionId || selectTool !== 'region' || !dragStart.current) return;
     const pt = overlayPoint(e);
@@ -266,25 +306,36 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={!designMode ? 'active' : ''}
+            onClick={() => setDesignMode(false)}
+          >
+            操作
+          </button>
+          <button
+            type="button"
             className={designMode ? 'active' : ''}
-            onClick={() => setDesignMode((v) => !v)}
+            onClick={() => setDesignMode(true)}
           >
             Design Mode
           </button>
-          <button
-            type="button"
-            className={selectTool === 'click' ? 'active' : ''}
-            onClick={() => setSelectTool('click')}
-          >
-            點選
-          </button>
-          <button
-            type="button"
-            className={selectTool === 'region' ? 'active' : ''}
-            onClick={() => setSelectTool('region')}
-          >
-            框選
-          </button>
+          {designMode && (
+            <>
+              <button
+                type="button"
+                className={selectTool === 'click' ? 'active' : ''}
+                onClick={() => setSelectTool('click')}
+              >
+                點選
+              </button>
+              <button
+                type="button"
+                className={selectTool === 'region' ? 'active' : ''}
+                onClick={() => setSelectTool('region')}
+              >
+                框選
+              </button>
+            </>
+          )}
           <button type="button" className={frozen ? 'active' : ''} onClick={onToggleFreeze}>
             {frozen ? '已凍結' : '凍結畫面'}
           </button>
@@ -302,8 +353,28 @@ export default function App() {
           {embedAvailable === false && useEmbed && (
             <span className="status warn">ws-scrcpy 未運行 → 請 npm run dev:stream 或改用 screencap</span>
           )}
+          {!designMode && sessionId && (
+            <span className="status">
+              {useEmbed ? 'embed 模式：可直接在畫面上操作' : '點擊 / 拖曳滑動模擬器'}
+            </span>
+          )}
           <span className="status">{status}</span>
         </div>
+
+        {!designMode && sessionId && (
+          <div className="toolbar input-bar">
+            <input
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              placeholder="輸入文字送到模擬器（需焦點在輸入框）"
+              style={{ flex: 1, minWidth: 200 }}
+              onKeyDown={(e) => e.key === 'Enter' && onSendText()}
+            />
+            <button type="button" onClick={onSendText}>
+              送出文字
+            </button>
+          </div>
+        )}
 
         <div className="stream-shell" ref={shellRef}>
           {useEmbed && sessionId ? (
@@ -322,7 +393,18 @@ export default function App() {
             </div>
           )}
 
-          {designMode && sessionId && (
+          {sessionId && !useEmbed && (
+            <div
+              className={`overlay ${designMode ? (selectTool === 'region' ? 'region' : '') : 'control'}`}
+              onClick={designMode ? onOverlayClick : undefined}
+              onPointerDown={designMode ? onOverlayPointerDown : onControlPointerDown}
+              onPointerMove={designMode ? onOverlayPointerMove : undefined}
+              onPointerUp={designMode ? onOverlayPointerUp : onControlPointerUp}
+              role="presentation"
+            />
+          )}
+
+          {sessionId && useEmbed && designMode && (
             <div
               className={`overlay ${selectTool === 'region' ? 'region' : ''}`}
               onClick={onOverlayClick}
