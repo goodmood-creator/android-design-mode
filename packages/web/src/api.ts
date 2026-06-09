@@ -92,3 +92,37 @@ export async function setFrozen(sessionId: string, frozen: boolean): Promise<voi
     body: JSON.stringify({ frozen }),
   });
 }
+
+export async function regionSelect(
+  sessionId: string,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  display: DisplayRect,
+): Promise<{ selected: UiElement[]; sources: SourceLocation[] }> {
+  const res = await fetch(`${API}/sessions/${sessionId}/region-select`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ x1, y1, x2, y2, display }),
+  });
+  return res.json();
+}
+
+export async function applyPatch(
+  sessionId: string,
+  patchId: string,
+  rebuild = true,
+): Promise<{ applied: boolean; installExitCode?: number }> {
+  const res = await fetch(`${API}/sessions/${sessionId}/apply-patch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ patchId, rebuild }),
+  });
+  return res.json();
+}
+
+export async function undoPatch(sessionId: string): Promise<{ undone: boolean }> {
+  const res = await fetch(`${API}/sessions/${sessionId}/undo`, { method: 'POST' });
+  return res.json();
+}

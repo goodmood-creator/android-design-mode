@@ -105,6 +105,10 @@ select {
   cursor: crosshair;
 }
 
+.overlay.region {
+  cursor: cell;
+}
+
 .overlay.control {
   cursor: default;
 }
@@ -156,6 +160,10 @@ select {
 .status {
   font-size: 12px;
   color: #8b93a7;
+}
+
+.status.warn {
+  color: #f5a623;
 }
 
 .badge {

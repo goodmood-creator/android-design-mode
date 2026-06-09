@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SourceLocation, UiElement } from '@adm/shared';
 import {
+  applyPatch,
   configureSession,
   createSession,
   fetchDevices,
   hitTest,
   proposePatch,
+  regionSelect,
   setFrozen,
+  undoPatch,
   type DisplayRect,
   type HitTestResult,
 } from './api';
@@ -39,8 +42,16 @@ export default function App() {
   const [projectRoot, setProjectRoot] = useState('');
   const [instruction, setInstruction] = useState('');
   const [diff, setDiff] = useState('');
+  const [patchId, setPatchId] = useState('');
+  const [packageName, setPackageName] = useState('com.adm.demo');
+  const [selectTool, setSelectTool] = useState<'click' | 'region'>('click');
+  const [regionPreview, setRegionPreview] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(
+    null,
+  );
   const [status, setStatus] = useState('選擇裝置並建立 session');
-  const [useEmbed, setUseEmbed] = useState(true);
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const [useEmbed, setUseEmbed] = useState(false);
+  const [embedAvailable, setEmbedAvailable] = useState<boolean | null>(null);
 
   const shellRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -81,6 +92,11 @@ export default function App() {
         if (list[0]) setDeviceId(list[0].id);
       })
       .catch((e) => setStatus(`adb 錯誤: ${e}`));
+
+    fetch('/api/stream-status')
+      .then((r) => r.json())
+      .then((data: { available: boolean }) => setEmbedAvailable(data.available))
+      .catch(() => setEmbedAvailable(false));
   }, []);
 
   useEffect(() => {
@@ -119,14 +135,18 @@ export default function App() {
     setStatus(`已連線 ${deviceId}`);
   }
 
-  async function onOverlayClick(e: React.MouseEvent) {
-    if (!designMode || !sessionId) return;
+  function overlayPoint(e: React.PointerEvent | React.MouseEvent) {
     const rect = shellRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    if (!rect) return null;
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  async function onOverlayClick(e: React.MouseEvent) {
+    if (!designMode || !sessionId || selectTool !== 'click') return;
+    const pt = overlayPoint(e);
+    if (!pt) return;
     setStatus('hit-test…');
-    const result: HitTestResult = await hitTest(sessionId, x, y, display, e.shiftKey);
+    const result: HitTestResult = await hitTest(sessionId, pt.x, pt.y, display, e.shiftKey);
     setSelected(result.selected);
     setSources(result.sources);
     setStatus(
@@ -136,9 +156,45 @@ export default function App() {
     );
   }
 
+  async function onOverlayPointerDown(e: React.PointerEvent) {
+    if (!designMode || !sessionId || selectTool !== 'region') return;
+    const pt = overlayPoint(e);
+    if (!pt) return;
+    dragStart.current = pt;
+    setRegionPreview({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  async function onOverlayPointerMove(e: React.PointerEvent) {
+    if (!dragStart.current || selectTool !== 'region') return;
+    const pt = overlayPoint(e);
+    if (!pt) return;
+    setRegionPreview({
+      x1: dragStart.current.x,
+      y1: dragStart.current.y,
+      x2: pt.x,
+      y2: pt.y,
+    });
+  }
+
+  async function onOverlayPointerUp(e: React.PointerEvent) {
+    if (!designMode || !sessionId || selectTool !== 'region' || !dragStart.current) return;
+    const pt = overlayPoint(e);
+    if (!pt) return;
+    const { x: x1, y: y1 } = dragStart.current;
+    dragStart.current = null;
+    setRegionPreview(null);
+    if (Math.hypot(pt.x - x1, pt.y - y1) < 8) return;
+    setStatus('框選中…');
+    const result = await regionSelect(sessionId, x1, y1, pt.x, pt.y, display);
+    setSelected(result.selected);
+    setSources(result.sources);
+    setStatus(`框選 ${result.selected.length} 個元件`);
+  }
+
   async function onSaveConfig() {
     if (!sessionId || !projectRoot) return;
-    await configureSession(sessionId, { projectRoot });
+    await configureSession(sessionId, { projectRoot, packageName: packageName || undefined });
     setStatus('已設定 projectRoot');
   }
 
@@ -146,7 +202,25 @@ export default function App() {
     if (!sessionId || !instruction) return;
     const proposal = await proposePatch(sessionId, instruction);
     setDiff(proposal.diff);
+    setPatchId(proposal.patchId);
     setStatus(proposal.summary);
+  }
+
+  async function onApply() {
+    if (!sessionId || !patchId) return;
+    setStatus('套用並重建…');
+    const result = await applyPatch(sessionId, patchId, true);
+    setStatus(
+      result.applied
+        ? `已套用（install exit ${result.installExitCode ?? '?'})`
+        : 'patch 未套用',
+    );
+  }
+
+  async function onUndo() {
+    if (!sessionId) return;
+    const result = await undoPatch(sessionId);
+    setStatus(result.undone ? '已 undo' : '無可還原的 patch');
   }
 
   async function onToggleFreeze() {
@@ -157,6 +231,21 @@ export default function App() {
   }
 
   const embedSrc = deviceId ? `${WS_SCRCPY_URL}/embed.html?device=${encodeURIComponent(deviceId)}` : '';
+
+  function isFullScreenChrome(el: UiElement): boolean {
+    const [x1, y1, x2, y2] = el.bounds;
+    const area = (x2 - x1) * (y2 - y1);
+    const screen = deviceSize.width * deviceSize.height;
+    const name = el.class ?? '';
+    return area > screen * 0.85 && /FrameLayout|DecorView|LinearLayout/.test(name) && !el.resourceId;
+  }
+
+  const highlights = selected.filter((el) => !isFullScreenChrome(el));
+
+  function onEmbedError() {
+    setUseEmbed(false);
+    setStatus('ws-scrcpy 未啟動，已切換為 screencap 備援（npm run dev:stream 可啟用高清串流）');
+  }
 
   return (
     <div className="app">
@@ -182,12 +271,37 @@ export default function App() {
           >
             Design Mode
           </button>
+          <button
+            type="button"
+            className={selectTool === 'click' ? 'active' : ''}
+            onClick={() => setSelectTool('click')}
+          >
+            點選
+          </button>
+          <button
+            type="button"
+            className={selectTool === 'region' ? 'active' : ''}
+            onClick={() => setSelectTool('region')}
+          >
+            框選
+          </button>
           <button type="button" className={frozen ? 'active' : ''} onClick={onToggleFreeze}>
             {frozen ? '已凍結' : '凍結畫面'}
           </button>
-          <button type="button" onClick={() => setUseEmbed((v) => !v)}>
+          <button
+            type="button"
+            onClick={() => setUseEmbed((v) => !v)}
+            title={
+              embedAvailable === false
+                ? '需另開終端執行 npm run dev:stream'
+                : 'screencap 不需額外服務；embed 畫質較好'
+            }
+          >
             {useEmbed ? 'ws-scrcpy embed' : 'screencap 備援'}
           </button>
+          {embedAvailable === false && useEmbed && (
+            <span className="status warn">ws-scrcpy 未運行 → 請 npm run dev:stream 或改用 screencap</span>
+          )}
           <span className="status">{status}</span>
         </div>
 
@@ -196,8 +310,9 @@ export default function App() {
             <iframe
               title="emulator"
               src={embedSrc}
-              style={{ width: 360, height: 780, border: 0, display: 'block' }}
+              style={{ width: 360, height: 780, border: 0, display: 'block', background: '#111' }}
               onLoad={measureDisplay}
+              onError={onEmbedError}
             />
           ) : sessionId ? (
             <img ref={imgRef} alt="emulator" style={{ maxWidth: 360 }} onLoad={measureDisplay} />
@@ -208,10 +323,30 @@ export default function App() {
           )}
 
           {designMode && sessionId && (
-            <div className="overlay" onClick={onOverlayClick} role="presentation" />
+            <div
+              className={`overlay ${selectTool === 'region' ? 'region' : ''}`}
+              onClick={onOverlayClick}
+              onPointerDown={onOverlayPointerDown}
+              onPointerMove={onOverlayPointerMove}
+              onPointerUp={onOverlayPointerUp}
+              role="presentation"
+            />
           )}
 
-          {selected.map((el, i) => (
+          {regionPreview && (
+            <div
+              className="region-box"
+              style={{
+                position: 'absolute',
+                left: Math.min(regionPreview.x1, regionPreview.x2),
+                top: Math.min(regionPreview.y1, regionPreview.y2),
+                width: Math.abs(regionPreview.x2 - regionPreview.x1),
+                height: Math.abs(regionPreview.y2 - regionPreview.y1),
+              }}
+            />
+          )}
+
+          {highlights.map((el, i) => (
             <div
               key={`${el.resourceId ?? el.class}-${i}`}
               className="highlight"
@@ -256,6 +391,15 @@ export default function App() {
             style={{ width: '100%', marginTop: 4 }}
           />
         </label>
+        <label className="status" style={{ display: 'block', marginBottom: 8 }}>
+          Package（apply 後重啟）
+          <input
+            value={packageName}
+            onChange={(e) => setPackageName(e.target.value)}
+            placeholder="com.adm.demo"
+            style={{ width: '100%', marginTop: 4 }}
+          />
+        </label>
         <button type="button" onClick={onSaveConfig} style={{ marginBottom: 8 }}>
           儲存 projectRoot
         </button>
@@ -266,9 +410,17 @@ export default function App() {
           rows={3}
           style={{ width: '100%' }}
         />
-        <button type="button" className="primary" onClick={onPropose} style={{ marginTop: 8 }}>
-          產生 patch（mock）
-        </button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="primary" onClick={onPropose}>
+            產生 patch
+          </button>
+          <button type="button" onClick={onApply} disabled={!patchId}>
+            套用 + 重裝
+          </button>
+          <button type="button" onClick={onUndo}>
+            Undo
+          </button>
+        </div>
         {diff && (
           <pre className="mono diff" style={{ marginTop: 8 }}>
             {diff}

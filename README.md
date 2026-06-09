@@ -16,6 +16,7 @@
 | [docs/HANDOFF.md](docs/HANDOFF.md) | 交接狀態與下一任務 |
 | [docs/EMULATOR_SETUP.md](docs/EMULATOR_SETUP.md) | Emulator / adb 設定 |
 | [docs/MCP.md](docs/MCP.md) | MCP 協議草案 |
+| [docs/CURSOR_DESIGN_MODE.md](docs/CURSOR_DESIGN_MODE.md) | **能否直接用 Cursor Design Mode？** 與本 Web 的關係 |
 
 ## 本地執行
 

@@ -113,7 +113,7 @@
 
 - [ ] 語音輸入（Web Speech API）
 - [x] 變更歷史 / undo（server `undo` endpoint）
-- [ ] 框選（draw）區域 + NL 指令（server API 已有 `region-select`）
+- [x] 框選（draw）區域 + NL 指令（Web 框選工具 + region-select）
 - [ ] 與 monkey-tester 工作流銜接
 - [x] 可選 `sdk-android` debug 模組（stub：`AdmMetadata`）
 - [x] `examples/demo-app` 範例專案

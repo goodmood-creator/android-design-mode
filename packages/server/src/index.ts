@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import type { SourceLocation } from '@adm/shared';
 import {
   getDeviceSize,
   getWsScrcpyUrl,
@@ -32,8 +33,19 @@ const indexer = new AndroidSourceIndexer();
 const editor = new EditOrchestrator();
 const sessions = new SessionManager();
 
+const WS_SCRCPY_PROBE = process.env.WS_SCRCPY_URL?.trim() || 'http://localhost:8000';
+
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, wsScrcpy: getWsScrcpyUrl() ?? null });
+  res.json({ ok: true, wsScrcpy: getWsScrcpyUrl() ?? WS_SCRCPY_PROBE });
+});
+
+app.get('/api/stream-status', async (_req, res) => {
+  try {
+    const response = await fetch(WS_SCRCPY_PROBE, { signal: AbortSignal.timeout(2000) });
+    res.json({ available: response.ok, url: WS_SCRCPY_PROBE });
+  } catch {
+    res.json({ available: false, url: WS_SCRCPY_PROBE });
+  }
 });
 
 app.get('/api/devices', async (_req, res) => {
@@ -149,7 +161,13 @@ app.post('/api/sessions/:id/region-select', async (req, res) => {
     const elements = await inspector.dumpLayout(state.session.deviceId);
     const hits = inspector.hitTestRegion(elements, p1.x, p1.y, p2.x, p2.y);
     sessions.setSelection(req.params.id, hits);
-    res.json({ selected: hits });
+    if (state.projectRoot) indexer.setProjectRoot(state.projectRoot);
+    const sources: SourceLocation[] = [];
+    for (const hit of hits.slice(0, 8)) {
+      const locs = await indexer.mapElementToSource(hit.resourceId, hit.contentDesc);
+      sources.push(...locs);
+    }
+    res.json({ selected: hits, sources });
   } catch (error) {
     res.status(500).json({ error: String(error) });
   }
@@ -232,7 +250,12 @@ app.post('/api/sessions/:id/propose-patch', async (req, res) => {
       primary ? inspector.getSiblings(all, primary) : [],
       screenshotCrop,
     );
-    const proposal = await editor.proposePatch(instruction, context, state.projectRoot);
+    const proposal = await editor.proposePatchWithStyles(
+      instruction,
+      context,
+      state.projectRoot,
+      indexer,
+    );
     res.json(proposal);
   } catch (error) {
     res.status(500).json({ error: String(error) });

@@ -1,6 +1,6 @@
 # 交接狀態（HANDOFF）
 
-> 最後更新：2026-06-09 — E2E demo-app 驗證完成
+> 最後更新：2026-06-09 — 框選 UI、套用 patch、mock 啟發式改進
 
 ## 當前階段
 
@@ -67,7 +67,9 @@ chore(stream): 以 submodule 整合 ws-scrcpy-web
 | Design Mode 點選 | ✅ hit-test + bounds highlight |
 | uiautomator dump | ✅ demo-app 上 12 elements |
 | map-source / 原始碼片段 | ✅ `btn_primary` → `activity_main.xml:19` |
-| propose-patch | ⚠️ 啟發式 mock；padding/size 可用，文字替換有 case 限制 |
+| propose-patch | ✅ resourceId 精準編輯；文字改寫；@style 顏色 |
+| apply-patch / undo | ✅ Web UI「套用 + 重裝」「Undo」 |
+| 框選 | ✅ 工具列「框選」拖曳 + region-select |
 | gradle install + relaunch | ✅ E2E 驗證通過（apply-patch rebuild） |
 | `examples/demo-app` | ✅ 已安裝至 emulator-5554 |
 | `sdk-android` debug stub | ✅ `AdmMetadata` 占位 API |
@@ -91,11 +93,19 @@ npm run dev           # 終端 2 → http://localhost:5173
 
 ## 下一個任務（建議優先順序）
 
-1. **ws-scrcpy 互動驗證** — 確認 embed 模式點擊/滑動回傳；補 README GIF
-2. **mock patch 文字啟發式** — 大小寫不敏感比對，或從 `@string/` 追蹤 values
-3. **接 LLM** — `EditOrchestrator.proposePatch` 改為真實 API + unified diff
-4. **框選 UI** — web 端接上既有 `region-select` API
-5. **GitHub 發布** — 人工 `git push`（本 session 僅本地 commit）
+1. **接 LLM** — `EditOrchestrator` 可選 `OPENAI_API_KEY` / Anthropic，產生真實 unified diff
+2. **MCP 在 Cursor 設定** — 驗證 `npm run mcp` 與 Cursor 整合文檔
+3. **ws-scrcpy 互動** — embed 模式點擊穿透（Design Mode 關閉時操作模擬器）
+4. **README GIF** — screencap + 點選 + 套用 patch 錄屏
+5. **GitHub 發布** — 人工 `git push`
+
+## 疑難排解
+
+- **Vite `Cannot find module './builders/react/buildChildren.js'`** — `@babel/types` 安裝不完整。執行：
+  ```bash
+  rm -rf node_modules packages/*/node_modules && npm install
+  ```
+  然後重啟 `npm run dev`。
 
 ## 阻塞 / 風險
 
