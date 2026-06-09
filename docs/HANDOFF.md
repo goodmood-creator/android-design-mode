@@ -1,6 +1,6 @@
 # 交接狀態（HANDOFF）
 
-> 最後更新：2026-06-09 — demo-app 範例專案就緒
+> 最後更新：2026-06-09 — E2E demo-app 驗證完成
 
 ## 當前階段
 
@@ -12,10 +12,40 @@
 | Phase 3 — 原始碼索引 | ✅ MVP（resourceId → layout grep） |
 | Phase 4 — NL 編輯 stub | ✅ mock EditOrchestrator + MCP stub |
 | Phase 5 — 文檔打磨 | ✅ README / ROADMAP 已更新 |
+| **E2E demo-app** | ✅ API 流程通過（見下方結果表） |
+
+## E2E 驗證結果（2026-06-09）
+
+環境：`emulator-5554`（3 台 emulator 在線）、server `:3847`、web `:5173`、`projectRoot=examples/demo-app`
+
+| 步驟 | 結果 | 備註 |
+|------|------|------|
+| 1. `adb devices` | ✅ PASS | emulator-5554/5556/5558 |
+| 2. `:app:installDebug` | ✅ PASS | 需 `ANDROID_HOME` 或 `local.properties`；使用 `ANDROID_SERIAL=emulator-5554` |
+| 3. Server `:3847` | ✅ PASS | `GET /api/health` → `{ ok: true }` |
+| 4. `GET /api/devices` | ✅ PASS | 回傳 3 台 emulator |
+| 5. 建立 session + config | ✅ PASS | `projectRoot` + `packageName=com.adm.demo` |
+| 6. layout dump + hit-test | ✅ PASS | `btn_primary` @ center (540,1192)，12 elements |
+| 7. `POST /api/map-source` | ✅ PASS | → `activity_main.xml:19` |
+| 8. `POST propose-patch` | ⚠️ PARTIAL | mock 啟發式：`make text larger` / `add padding` 有 diff；`Change text to "Hello ADM"` 無 diff（UI 文字 `PRIMARY ACTION` ≠ XML `Primary Action`） |
+| 9. `apply-patch` + reinstall | ✅ PASS | 修復 `runGradleInstall` 傳遞 `ANDROID_HOME` 後 `installExitCode: 0` |
+| 10. Web UI `:5173` | ✅ PASS | HTTP 200（未手動點選 UI，API 已覆蓋核心流程） |
+
+### E2E 期間修復（已本地 commit）
+
+- `packages/server/src/editor.ts`：`runGradleInstall` 注入 `ANDROID_HOME` / `ANDROID_SDK_ROOT`（預設 `~/Library/Android/sdk`），否則 apply-patch rebuild 會 exit 1
+
+### 已知限制（非阻塞）
+
+- 首次 `./gradlew installDebug` 若 shell 未設 `ANDROID_HOME` 且無 `local.properties` 會失敗
+- mock patch 文字替換需 UI dump 文字與 XML `android:text` 完全一致
+- `make button red` 對 `@style/PrimaryButton` 無 inline 色值時不產生 diff
+- ws-scrcpy 未啟動（`wsScrcpy: null`），不影響本次 API E2E
 
 ## 最近完成（git log 摘要）
 
 ```
+fix(server): runGradleInstall 傳遞 ANDROID_HOME 以支援 apply-patch rebuild
 docs: 新增 Emulator 設定與驗證步驟
 feat(mcp): MCP server stub
 feat(web): Design Mode 覆層與串流嵌入頁
@@ -35,11 +65,11 @@ chore(stream): 以 submodule 整合 ws-scrcpy-web
 | ws-scrcpy embed iframe | ✅ 需先 `dev:stream` |
 | screencap 備援串流 | ✅ `/ws/stream?deviceId=` |
 | Design Mode 點選 | ✅ hit-test + bounds highlight |
-| uiautomator dump | ✅ 需 emulator 上有 UI |
-| map-source / 原始碼片段 | ✅ 需設定 projectRoot |
-| propose-patch | ⚠️ 啟發式 mock，非 LLM |
-| gradle install + relaunch | ✅ 可對 `examples/demo-app` 驗證 |
-| `examples/demo-app` | ✅ XML layout 範例，`:app:assembleDebug` 通過 |
+| uiautomator dump | ✅ demo-app 上 12 elements |
+| map-source / 原始碼片段 | ✅ `btn_primary` → `activity_main.xml:19` |
+| propose-patch | ⚠️ 啟發式 mock；padding/size 可用，文字替換有 case 限制 |
+| gradle install + relaunch | ✅ E2E 驗證通過（apply-patch rebuild） |
+| `examples/demo-app` | ✅ 已安裝至 emulator-5554 |
 | `sdk-android` debug stub | ✅ `AdmMetadata` 占位 API |
 | MCP tools | ✅ 代理 REST，需 server 運行中 |
 
@@ -47,6 +77,7 @@ chore(stream): 以 submodule 整合 ws-scrcpy-web
 
 - Node.js ≥ 18（stream upstream ≥ 24）
 - `adb` + 本機 Emulator
+- Android SDK：`ANDROID_HOME` 或 `examples/demo-app/local.properties`（`sdk.dir=...`）
 - 首次：`git submodule update --init && npm install && npm run build`
 
 ## 本地啟動
@@ -60,8 +91,8 @@ npm run dev           # 終端 2 → http://localhost:5173
 
 ## 下一個任務（建議優先順序）
 
-1. **E2E 驗證 demo-app** — 安裝至 emulator，Web UI 設 `projectRoot=examples/demo-app`，驗證 map-source + mock patch + reinstall
-2. **ws-scrcpy 互動驗證** — 確認 embed 模式點擊/滑動回傳；補 README GIF
+1. **ws-scrcpy 互動驗證** — 確認 embed 模式點擊/滑動回傳；補 README GIF
+2. **mock patch 文字啟發式** — 大小寫不敏感比對，或從 `@string/` 追蹤 values
 3. **接 LLM** — `EditOrchestrator.proposePatch` 改為真實 API + unified diff
 4. **框選 UI** — web 端接上既有 `region-select` API
 5. **GitHub 發布** — 人工 `git push`（本 session 僅本地 commit）
@@ -71,6 +102,7 @@ npm run dev           # 終端 2 → http://localhost:5173
 - upstream ws-scrcpy 首次 build 耗時長、需 Node 24
 - overlay 與 iframe 座標對齊在部分縮放比例可能偏差（需實機微調 `CoordTransform`）
 - GPL upstream 與 Apache 包裝層：勿將 upstream 原始碼 relicense
+- mock 文字 patch 依賴 dump 與 XML 字面一致
 
 ## 聯絡文檔
 
