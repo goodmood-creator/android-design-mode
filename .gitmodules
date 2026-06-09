@@ -1,0 +1,3 @@
+[submodule "packages/stream/upstream"]
+	path = packages/stream/upstream
+	url = https://github.com/bilbospocketses/ws-scrcpy-web.git
