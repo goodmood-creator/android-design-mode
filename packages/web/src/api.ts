@@ -1,0 +1,94 @@
+import type { PatchProposal, SourceLocation, StreamSession, UiElement } from '@adm/shared';
+
+const API = '/api';
+
+export async function fetchDevices(): Promise<Array<{ id: string; state: string }>> {
+  const res = await fetch(`${API}/devices`);
+  const data = await res.json();
+  return data.devices ?? [];
+}
+
+export async function createSession(deviceId: string): Promise<{
+  session: StreamSession;
+  selectedElements: UiElement[];
+}> {
+  const res = await fetch(`${API}/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId }),
+  });
+  return res.json();
+}
+
+export async function configureSession(
+  sessionId: string,
+  config: { projectRoot?: string; packageName?: string },
+): Promise<void> {
+  await fetch(`${API}/sessions/${sessionId}/config`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  });
+}
+
+export interface DisplayRect {
+  offsetX: number;
+  offsetY: number;
+  displayWidth: number;
+  displayHeight: number;
+}
+
+export interface HitTestResult {
+  element: UiElement | null;
+  selected: UiElement[];
+  ancestors: UiElement[];
+  siblings: UiElement[];
+  sources: SourceLocation[];
+  devicePoint: { x: number; y: number };
+}
+
+export async function hitTest(
+  sessionId: string,
+  x: number,
+  y: number,
+  display: DisplayRect,
+  multi = false,
+): Promise<HitTestResult> {
+  const res = await fetch(`${API}/sessions/${sessionId}/hit-test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ x, y, display, multi }),
+  });
+  return res.json();
+}
+
+export async function mapToSource(
+  sessionId: string,
+  resourceId?: string,
+  contentDesc?: string,
+): Promise<SourceLocation[]> {
+  const res = await fetch(`${API}/sessions/${sessionId}/map-source`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resourceId, contentDesc }),
+  });
+  const data = await res.json();
+  return data.locations ?? [];
+}
+
+export async function proposePatch(sessionId: string, instruction: string): Promise<PatchProposal> {
+  const res = await fetch(`${API}/sessions/${sessionId}/propose-patch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ instruction }),
+  });
+  return res.json();
+}
+
+export async function setFrozen(sessionId: string, frozen: boolean): Promise<void> {
+  await fetch(`${API}/sessions/${sessionId}/freeze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ frozen }),
+  });
+}

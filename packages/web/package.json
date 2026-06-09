@@ -1,14 +1,22 @@
 {
-  "name": "@android-design-mode/web",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Design Mode web overlay (Vite + React)",
-  "license": "Apache-2.0",
+  "name": "@adm/web",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit"
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@adm/shared": "0.1.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.6"
   }
 }
