@@ -1,21 +1,29 @@
 {
   "name": "android-design-mode",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Browser-based Android emulator streaming with Design Mode overlay",
+  "description": "Web-based Android emulator Design Mode with natural language UI editing",
   "license": "Apache-2.0",
   "workspaces": [
-    "packages/*"
+    "packages/shared",
+    "packages/stream",
+    "packages/server",
+    "packages/web",
+    "packages/mcp"
   ],
   "scripts": {
-    "dev": "npm run dev --workspaces --if-present",
-    "dev:stream": "npm run dev -w @android-design-mode/stream",
-    "dev:web": "npm run dev -w @android-design-mode/web",
-    "dev:server": "npm run dev -w @android-design-mode/server",
-    "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "dev": "npm run dev -w @adm/server & npm run dev -w @adm/web",
+    "dev:stream": "npm run dev -w @adm/stream",
+    "dev:server": "npm run dev -w @adm/server",
+    "dev:web": "npm run dev -w @adm/web",
+    "build": "npm run build -w @adm/shared && npm run build -w @adm/stream && npm run build -w @adm/server && npm run build -w @adm/web && npm run build -w @adm/mcp",
+    "start": "npm run start -w @adm/server",
+    "mcp": "npm run start -w @adm/mcp"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
   }
 }

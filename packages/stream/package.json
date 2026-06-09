@@ -1,11 +1,26 @@
 {
-  "name": "@android-design-mode/stream",
-  "version": "0.0.0",
-  "private": true,
-  "description": "ws-scrcpy-web wrapper for emulator streaming",
-  "license": "Apache-2.0",
+  "name": "@adm/stream",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "scripts": {
+    "build": "tsc",
     "dev": "node scripts/dev.mjs",
-    "start": "node scripts/dev.mjs"
+    "dev:lib": "tsc --watch"
+  },
+  "dependencies": {
+    "@adm/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.7.3"
   }
 }
