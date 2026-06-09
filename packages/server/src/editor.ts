@@ -180,11 +180,16 @@ export class EditOrchestrator {
   }
 
   private runGradleInstall(projectRoot: string): Promise<number> {
+    const androidHome =
+      process.env.ANDROID_HOME ??
+      process.env.ANDROID_SDK_ROOT ??
+      `${process.env.HOME ?? ''}/Library/Android/sdk`;
     return new Promise((resolve) => {
       const proc = spawn('./gradlew', [':app:installDebug'], {
         cwd: projectRoot,
         shell: true,
         stdio: 'ignore',
+        env: { ...process.env, ANDROID_HOME: androidHome, ANDROID_SDK_ROOT: androidHome },
       });
       proc.on('close', (code) => resolve(code ?? 1));
     });
