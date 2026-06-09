@@ -1,0 +1,16 @@
+{
+  "name": "@android-design-mode/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MCP server for Cursor / Claude Code integration",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "android-design-mode-mcp": "./dist/index.js"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

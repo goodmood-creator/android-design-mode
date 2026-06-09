@@ -1,0 +1,21 @@
+{
+  "name": "android-design-mode",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser-based Android emulator streaming with Design Mode overlay",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:stream": "npm run dev -w @android-design-mode/stream",
+    "dev:web": "npm run dev -w @android-design-mode/web",
+    "dev:server": "npm run dev -w @android-design-mode/server",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

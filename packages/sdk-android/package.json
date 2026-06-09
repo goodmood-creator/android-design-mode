@@ -1,0 +1,7 @@
+{
+  "name": "@android-design-mode/sdk-android",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Optional debug SDK for Compose source mapping (placeholder)",
+  "license": "Apache-2.0"
+}
