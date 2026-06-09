@@ -1,11 +1,22 @@
-# examples/demo-app
+# ADM Demo App
 
-**狀態：未實作**
+XML layout 範例 App，用於驗證 android-design-mode 的元件選取與原始碼映射。
 
-規劃中的 XML layout 範例 Android App，用於：
+## 建置
 
-- README 展示與 GIF 錄製
-- Phase 1–4 end-to-end 驗證
-- 貢獻者本地 smoke test
+```bash
+./gradlew :app:installDebug
+```
 
-將包含數個可點選的 `Button`、`TextView`、`RecyclerView` 項目，方便測試 `resourceId` 映射與 NL patch。
+## Web UI 設定
+
+- **專案路徑**：此目錄的絕對路徑（`examples/demo-app`）
+- **Package**：`com.adm.demo`
+
+## 可測試 resourceId
+
+| 元件 | resourceId |
+|------|------------|
+| 主按鈕 | `com.adm.demo:id/btn_primary` |
+| 次按鈕 | `com.adm.demo:id/btn_secondary` |
+| 標題 | `com.adm.demo:id/title_text` |
