@@ -1,6 +1,6 @@
 # 交接狀態（HANDOFF）
 
-> 最後更新：2026-06-09 — Phase 0–4 MVP 骨架完成
+> 最後更新：2026-06-09 — demo-app 範例專案就緒
 
 ## 當前階段
 
@@ -38,7 +38,9 @@ chore(stream): 以 submodule 整合 ws-scrcpy-web
 | uiautomator dump | ✅ 需 emulator 上有 UI |
 | map-source / 原始碼片段 | ✅ 需設定 projectRoot |
 | propose-patch | ⚠️ 啟發式 mock，非 LLM |
-| gradle install + relaunch | ⚠️ 有實作，需真實 Android 專案驗證 |
+| gradle install + relaunch | ✅ 可對 `examples/demo-app` 驗證 |
+| `examples/demo-app` | ✅ XML layout 範例，`:app:assembleDebug` 通過 |
+| `sdk-android` debug stub | ✅ `AdmMetadata` 占位 API |
 | MCP tools | ✅ 代理 REST，需 server 運行中 |
 
 ## 環境需求
@@ -58,7 +60,7 @@ npm run dev           # 終端 2 → http://localhost:5173
 
 ## 下一個任務（建議優先順序）
 
-1. **`examples/demo-app`** — 最小 XML layout App，用於 E2E 驗證 map-source + mock patch
+1. **E2E 驗證 demo-app** — 安裝至 emulator，Web UI 設 `projectRoot=examples/demo-app`，驗證 map-source + mock patch + reinstall
 2. **ws-scrcpy 互動驗證** — 確認 embed 模式點擊/滑動回傳；補 README GIF
 3. **接 LLM** — `EditOrchestrator.proposePatch` 改為真實 API + unified diff
 4. **框選 UI** — web 端接上既有 `region-select` API

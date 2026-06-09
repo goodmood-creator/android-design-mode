@@ -59,6 +59,15 @@ npm run dev:web      # http://localhost:5173
 4. 填入 Android 專案 `projectRoot` → 顯示對應 `res/layout/*.xml` 片段
 5. NL 指令產生 mock patch（啟發式文字/顏色/padding 替換）
 
+### 範例 App（E2E 驗證）
+
+```bash
+cd examples/demo-app
+./gradlew :app:installDebug
+```
+
+Web UI **專案路徑** 設為 `examples/demo-app` 的絕對路徑（package `com.adm.demo`）。詳見 [examples/demo-app/README.md](examples/demo-app/README.md)。
+
 ### MCP（Cursor / Claude Code）
 
 ```bash
@@ -78,8 +87,8 @@ android-design-mode/
 │   ├── web/             # Design Mode 前端
 │   ├── server/          # Inspector + Indexer + Editor API
 │   ├── mcp/             # MCP server stub
-│   └── sdk-android/     # 可選 debug SDK（占位）
-├── examples/demo-app/     # 範例 App（占位）
+│   └── sdk-android/     # 可選 debug SDK stub
+├── examples/demo-app/     # XML layout 範例 App
 └── docs/
 ```
 
