@@ -151,4 +151,29 @@ export class InspectorService {
     const png = await this.captureScreenshot(deviceId);
     return png.toString('base64');
   }
+
+  diffLayouts(before: UiElement[], after: UiElement[]): UiElement[] {
+    const beforeMap = new Map(
+      before
+        .filter((e) => e.resourceId)
+        .map((e) => [e.resourceId!, e] as const),
+    );
+    const changed: UiElement[] = [];
+    for (const el of after) {
+      if (!el.resourceId) continue;
+      const prev = beforeMap.get(el.resourceId);
+      if (!prev) {
+        changed.push(el);
+        continue;
+      }
+      if (
+        prev.text !== el.text ||
+        prev.bounds.join() !== el.bounds.join() ||
+        prev.contentDesc !== el.contentDesc
+      ) {
+        changed.push(el);
+      }
+    }
+    return changed;
+  }
 }

@@ -149,6 +149,15 @@ select {
   word-break: break-all;
 }
 
+.mono a {
+  color: #7eb6ff;
+  text-decoration: none;
+}
+
+.mono a:hover {
+  text-decoration: underline;
+}
+
 .diff {
   max-height: 200px;
   overflow: auto;

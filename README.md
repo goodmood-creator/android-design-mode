@@ -6,7 +6,7 @@
 
 ## 狀態
 
-**MVP 骨架已就緒** — 可本地啟動串流、點選元件、映射 layout 原始碼；NL patch 為啟發式 stub（無真實 LLM）。
+**Phase 0–5 已完成（本地）** — 網頁操作模擬器、Design Mode、原始碼映射、NL patch（啟發式 + 可選 LLM）、MCP、語音輸入。
 
 | 文檔 | 說明 |
 |------|------|
@@ -16,7 +16,9 @@
 | [docs/HANDOFF.md](docs/HANDOFF.md) | 交接狀態與下一任務 |
 | [docs/EMULATOR_SETUP.md](docs/EMULATOR_SETUP.md) | Emulator / adb 設定 |
 | [docs/MCP.md](docs/MCP.md) | MCP 協議草案 |
-| [docs/CURSOR_DESIGN_MODE.md](docs/CURSOR_DESIGN_MODE.md) | **能否直接用 Cursor Design Mode？** 與本 Web 的關係 |
+| [docs/CURSOR_DESIGN_MODE.md](docs/CURSOR_DESIGN_MODE.md) | 與 Cursor Design Mode 的關係 |
+| [docs/USAGE.md](docs/USAGE.md) | 使用指南 |
+| [docs/MCP_CURSOR_SETUP.md](docs/MCP_CURSOR_SETUP.md) | Cursor MCP 設定 |
 
 ## 本地執行
 
@@ -54,11 +56,11 @@ npm run dev:web      # http://localhost:5173
 
 ### 使用流程
 
-1. 開啟 Web UI，選擇 `emulator-*` 裝置並「連線」
-2. 開啟 **Design Mode**，點選畫面元件（Shift+點 多選）
-3. 右側 Inspector 顯示 `resourceId`、`bounds`
-4. 填入 Android 專案 `projectRoot` → 顯示對應 `res/layout/*.xml` 片段
-5. NL 指令產生 mock patch（啟發式文字/顏色/padding 替換）
+1. 連線 `emulator-*` → **操作** 模式可點擊 App
+2. **Design Mode** 點選 / 框選元件 → Inspector + 原始碼（可點連結開編輯器）
+3. 設定 `projectRoot` → 產生 patch（啟發式或 LLM）→ **套用 + 重裝**
+
+詳見 [docs/USAGE.md](docs/USAGE.md)。
 
 ### 範例 App（E2E 驗證）
 
@@ -69,14 +71,20 @@ cd examples/demo-app
 
 Web UI **專案路徑** 設為 `examples/demo-app` 的絕對路徑（package `com.adm.demo`）。詳見 [examples/demo-app/README.md](examples/demo-app/README.md)。
 
-### MCP（Cursor / Claude Code）
+### MCP（Cursor）
 
 ```bash
-npm run build -w @adm/mcp
-ADM_SERVER_URL=http://127.0.0.1:3847 npm run start -w @adm/mcp
+npm run mcp
 ```
 
-Tools：`list_devices`、`hit_test`、`map_to_source`（代理 server API）。
+設定見 [docs/MCP_CURSOR_SETUP.md](docs/MCP_CURSOR_SETUP.md)。
+
+### 可選 LLM
+
+```bash
+export OPENAI_API_KEY=sk-...
+npm run dev:server
+```
 
 ## 專案結構
 
@@ -98,7 +106,7 @@ android-design-mode/
 1. **網頁串流模擬器** — [ws-scrcpy-web](https://github.com/bilbospocketses/ws-scrcpy-web) submodule + screencap 備援
 2. **Design Mode 覆層** — 點選 highlight、`resourceId`、階層
 3. **原始碼映射** — `AndroidSourceIndexer` 掃描 `res/layout`
-4. **自然語言調整** — `EditOrchestrator` mock（待接 LLM）
+4. **自然語言調整** — 啟發式 + 可選 OpenAI 相容 LLM
 
 ## 授權
 

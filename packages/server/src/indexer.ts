@@ -143,7 +143,19 @@ export class AndroidSourceIndexer {
 
   async mapElementToSource(resourceId?: string, contentDesc?: string): Promise<SourceLocation[]> {
     const byId = await this.mapResourceId(resourceId);
-    if (byId.length) return byId;
+    if (byId.length) {
+      const primary = byId.find((l) => l.kind === 'layout_xml') ?? byId[0];
+      const styleMatch = primary.snippet.match(/style="@style\/([^"]+)"/);
+      if (styleMatch) {
+        const styles = await this.mapStyleReferences(styleMatch[1]);
+        const seen = new Set(byId.map((l) => `${l.file}:${l.line}`));
+        for (const s of styles) {
+          const key = `${s.file}:${s.line}`;
+          if (!seen.has(key)) byId.push(s);
+        }
+      }
+      return byId;
+    }
     if (contentDesc) return this.mapTestTag(contentDesc);
     return [];
   }

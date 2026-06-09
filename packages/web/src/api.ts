@@ -113,13 +113,35 @@ export async function applyPatch(
   sessionId: string,
   patchId: string,
   rebuild = true,
-): Promise<{ applied: boolean; installExitCode?: number }> {
+): Promise<{
+  applied: boolean;
+  installExitCode?: number;
+  layoutChanges?: Array<{ resourceId?: string; text?: string }>;
+}> {
   const res = await fetch(`${API}/sessions/${sessionId}/apply-patch`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ patchId, rebuild }),
   });
   return res.json();
+}
+
+export async function fetchLlmStatus(): Promise<{ enabled: boolean; model: string }> {
+  const res = await fetch(`${API}/llm-status`);
+  return res.json();
+}
+
+export async function fetchMonkeyInfo(): Promise<{
+  path: string;
+  startCommand: string;
+  stopFile: string;
+}> {
+  const res = await fetch(`${API}/integrations/monkey-tester`);
+  return res.json();
+}
+
+export async function stopMonkeyTest(): Promise<void> {
+  await fetch(`${API}/integrations/monkey-tester/stop`, { method: 'POST' });
 }
 
 export async function undoPatch(sessionId: string): Promise<{ undone: boolean }> {

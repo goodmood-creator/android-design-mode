@@ -18,7 +18,7 @@
     "dev:web": "npm run dev -w @adm/web",
     "build": "npm run build -w @adm/shared && npm run build -w @adm/stream && npm run build -w @adm/server && npm run build -w @adm/web && npm run build -w @adm/mcp",
     "start": "npm run start -w @adm/server",
-    "mcp": "npm run start -w @adm/mcp"
+    "mcp": "npm run build -w @adm/mcp && npm run start -w @adm/mcp"
   },
   "engines": {
     "node": ">=18"

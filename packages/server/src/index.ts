@@ -16,6 +16,7 @@ import {
 } from '@adm/stream';
 import { displayToDevice } from './coord-transform.js';
 import { EditOrchestrator } from './editor.js';
+import { isLlmEnabled } from './llm.js';
 import { AndroidSourceIndexer } from './indexer.js';
 import { InspectorService } from './inspector.js';
 import { SessionManager } from './sessions.js';
@@ -37,6 +38,14 @@ const WS_SCRCPY_PROBE = process.env.WS_SCRCPY_URL?.trim() || 'http://localhost:8
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, wsScrcpy: getWsScrcpyUrl() ?? WS_SCRCPY_PROBE });
+});
+
+app.get('/api/llm-status', (_req, res) => {
+  res.json({
+    enabled: isLlmEnabled(),
+    model: process.env.ADM_LLM_MODEL ?? 'gpt-4o-mini',
+    baseUrl: process.env.ADM_LLM_BASE_URL ?? 'https://api.openai.com/v1',
+  });
 });
 
 app.get('/api/stream-status', async (_req, res) => {
@@ -267,10 +276,21 @@ app.post('/api/sessions/:id/apply-patch', async (req, res) => {
     const state = sessions.get(req.params.id);
     if (!state?.projectRoot) return res.status(400).json({ error: 'projectRoot not configured' });
     const { patchId, rebuild } = req.body as { patchId: string; rebuild?: boolean };
+    const beforeLayout = await inspector.dumpLayout(state.session.deviceId);
     const result = await editor.applyPatch(patchId, state.projectRoot, rebuild ?? true);
     if (state.packageName) await editor.relaunchApp(state.session.deviceId, state.packageName);
-    const elements = await inspector.dumpLayout(state.session.deviceId, true);
-    res.json({ ...result, layoutCount: elements.length });
+    await new Promise((r) => setTimeout(r, 1500));
+    const afterLayout = await inspector.dumpLayout(state.session.deviceId, true);
+    const layoutChanges = inspector.diffLayouts(beforeLayout, afterLayout);
+    res.json({
+      ...result,
+      layoutCount: afterLayout.length,
+      layoutChanges: layoutChanges.map((e) => ({
+        resourceId: e.resourceId,
+        text: e.text,
+        bounds: e.bounds,
+      })),
+    });
   } catch (error) {
     res.status(500).json({ error: String(error) });
   }
@@ -341,6 +361,12 @@ app.get('/api/integrations/monkey-tester', (_req, res) => {
     startCommand: `python3 ${path.join(MONKEY_TESTER_PATH, 'main.py')}`,
     stopFile: '/tmp/monkey_stop',
   });
+});
+
+app.post('/api/integrations/monkey-tester/stop', async (_req, res) => {
+  const { writeFile } = await import('node:fs/promises');
+  await writeFile('/tmp/monkey_stop', `stop-${Date.now()}\n`, 'utf8');
+  res.json({ ok: true, stopFile: '/tmp/monkey_stop' });
 });
 
 const server = http.createServer(app);

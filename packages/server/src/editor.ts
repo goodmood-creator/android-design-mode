@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { v4 as uuidv4 } from 'uuid';
 import type { PatchProposal, SelectionContext, SourceLocation, UiElement } from '@adm/shared';
 import { runAdb } from '@adm/stream';
+import { isLlmEnabled, proposeEditsWithLlm } from './llm.js';
 
 const ALLOWED_PREFIXES = ['res/layout/', 'res/values/', 'res/drawable/', 'src/main/res/'];
 
@@ -226,12 +227,57 @@ export class EditOrchestrator {
     return updated;
   }
 
+  private async storeProposal(
+    affectedFiles: string[],
+    replacements: Record<string, string>,
+    summary: string,
+    instruction: string,
+  ): Promise<PatchProposal> {
+    const patchId = uuidv4();
+    let diff = '';
+    for (const file of affectedFiles) {
+      if (replacements[file]) {
+        const before = await readFile(file, 'utf8');
+        diff += `${this.makeUnifiedDiff(file, before, replacements[file])}\n`;
+      }
+    }
+    const proposal: PatchProposal = {
+      patchId,
+      diff: diff || `# patch for: ${instruction}`,
+      affectedFiles,
+      summary,
+    };
+    this.patches.set(patchId, { proposal, replacements });
+    return proposal;
+  }
+
   async proposePatchWithStyles(
     instruction: string,
     context: SelectionContext,
     projectRoot: string,
     indexer: { mapStyleReferences: (name: string) => Promise<SourceLocation[]> },
   ): Promise<PatchProposal> {
+    if (isLlmEnabled()) {
+      try {
+        const llm = await proposeEditsWithLlm(instruction, context, projectRoot);
+        if (llm?.edits.length) {
+          const replacements: Record<string, string> = {};
+          const affectedFiles: string[] = [];
+          for (const edit of llm.edits) {
+            if (!isAllowedFile(projectRoot, edit.file)) continue;
+            if (!(await this.fileExists(edit.file))) continue;
+            replacements[edit.file] = edit.content;
+            affectedFiles.push(edit.file);
+          }
+          if (affectedFiles.length) {
+            return await this.storeProposal(affectedFiles, replacements, `[LLM] ${llm.summary}`, instruction);
+          }
+        }
+      } catch (err) {
+        console.warn('[adm] LLM patch failed, using heuristics:', err);
+      }
+    }
+
     const proposal = await this.proposePatch(instruction, context, projectRoot);
     const lower = instruction.toLowerCase();
     const primary = context.sourceLocations[0];

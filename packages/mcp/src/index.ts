@@ -19,6 +19,38 @@ server.tool('list_devices', 'List connected ADB devices', {}, async () => {
 });
 
 server.tool(
+  'create_session',
+  'Create emulator streaming session',
+  { deviceId: z.string() },
+  async ({ deviceId }) => {
+    const data = await api('/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId }),
+    });
+    return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
+  'configure_session',
+  'Set projectRoot and packageName for a session',
+  {
+    sessionId: z.string(),
+    projectRoot: z.string(),
+    packageName: z.string().optional(),
+  },
+  async ({ sessionId, projectRoot, packageName }) => {
+    const data = await api(`/sessions/${sessionId}/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectRoot, packageName }),
+    });
+    return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+  },
+);
+
+server.tool(
   'get_layout',
   'Dump UI hierarchy from emulator session',
   { sessionId: z.string(), diffOnly: z.boolean().optional() },

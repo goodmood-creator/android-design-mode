@@ -8,10 +8,13 @@ import {
   hitTest,
   proposePatch,
   regionSelect,
+  fetchLlmStatus,
+  fetchMonkeyInfo,
   sendSwipe as apiSwipe,
   sendTap as apiTap,
   sendText as apiSendText,
   setFrozen,
+  stopMonkeyTest,
   undoPatch,
   type DisplayRect,
   type HitTestResult,
@@ -40,6 +43,9 @@ export default function App() {
   const [deviceSize, setDeviceSize] = useState({ width: 1080, height: 2400 });
   const [designMode, setDesignMode] = useState(false);
   const [inputText, setInputText] = useState('');
+  const [llmEnabled, setLlmEnabled] = useState(false);
+  const [monkeyInfo, setMonkeyInfo] = useState<{ startCommand: string } | null>(null);
+  const [listening, setListening] = useState(false);
   const [frozen, setFrozenState] = useState(false);
   const [selected, setSelected] = useState<UiElement[]>([]);
   const [sources, setSources] = useState<SourceLocation[]>([]);
@@ -102,6 +108,14 @@ export default function App() {
       .then((r) => r.json())
       .then((data: { available: boolean }) => setEmbedAvailable(data.available))
       .catch(() => setEmbedAvailable(false));
+
+    fetchLlmStatus()
+      .then((s) => setLlmEnabled(s.enabled))
+      .catch(() => setLlmEnabled(false));
+
+    fetchMonkeyInfo()
+      .then((m) => setMonkeyInfo(m))
+      .catch(() => setMonkeyInfo(null));
   }, []);
 
   useEffect(() => {
@@ -250,11 +264,40 @@ export default function App() {
     if (!sessionId || !patchId) return;
     setStatus('套用並重建…');
     const result = await applyPatch(sessionId, patchId, true);
+    const changes = result.layoutChanges?.length
+      ? `，layout 變更 ${result.layoutChanges.length} 項`
+      : '';
     setStatus(
       result.applied
-        ? `已套用（install exit ${result.installExitCode ?? '?'})`
+        ? `已套用（install ${result.installExitCode ?? '?'}${changes}）`
         : 'patch 未套用',
     );
+  }
+
+  function onVoiceInput() {
+    const SR = (window as unknown as { SpeechRecognition?: new () => SpeechRecognition }).SpeechRecognition
+      ?? (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognition }).webkitSpeechRecognition;
+    if (!SR) {
+      setStatus('此瀏覽器不支援語音輸入');
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'zh-TW';
+    rec.interimResults = false;
+    setListening(true);
+    rec.onresult = (ev: SpeechRecognitionEvent) => {
+      const text = ev.results[0]?.[0]?.transcript ?? '';
+      setInstruction((prev) => (prev ? `${prev} ${text}` : text));
+      setListening(false);
+      setStatus(`語音：${text}`);
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    rec.start();
+  }
+
+  function editorUrl(file: string, line: number): string {
+    return `vscode://file/${file}:${line}`;
   }
 
   async function onUndo() {
@@ -457,13 +500,26 @@ export default function App() {
         {sources.map((loc, i) => (
           <div key={i} className="card">
             <div className="mono">
-              {loc.file}:{loc.line}
+              <a href={editorUrl(loc.file, loc.line)} title="在編輯器開啟">
+                {loc.file}:{loc.line}
+              </a>
+              {loc.kind === 'style' && <span className="badge">style</span>}
             </div>
             <pre className="mono">{loc.snippet}</pre>
           </div>
         ))}
 
-        <h3>NL 編輯（stub）</h3>
+        {monkeyInfo && (
+          <>
+            <h3>Monkey Test</h3>
+            <p className="status mono">{monkeyInfo.startCommand}</p>
+            <button type="button" onClick={() => stopMonkeyTest().then(() => setStatus('已送出 monkey 停止信號'))}>
+              停止 Monkey
+            </button>
+          </>
+        )}
+
+        <h3>NL 編輯 {llmEnabled ? '(LLM)' : '(啟發式)'}</h3>
         <label className="status" style={{ display: 'block', marginBottom: 8 }}>
           Android 專案根目錄
           <input
@@ -493,6 +549,9 @@ export default function App() {
           style={{ width: '100%' }}
         />
         <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={onVoiceInput} className={listening ? 'active' : ''}>
+            {listening ? '聆聽中…' : '語音'}
+          </button>
           <button type="button" className="primary" onClick={onPropose}>
             產生 patch
           </button>
