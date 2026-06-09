@@ -1,0 +1,21 @@
+android-design-mode
+Copyright 2026 android-design-mode contributors
+
+This product includes software developed by third parties:
+
+1. Genymobile scrcpy
+   Copyright (C) 2018 Genymobile
+   https://github.com/Genymobile/scrcpy
+   Licensed under the Apache License, Version 2.0
+
+2. ws-scrcpy / ws-scrcpy-web (planned upstream for packages/stream)
+   https://github.com/NetrisTV/ws-scrcpy
+   https://github.com/bilbospocketses/ws-scrcpy-web
+   Licensed under the Apache License, Version 2.0 (verify per upstream)
+
+3. Design patterns inspired by (not code copies):
+   - SandeepBaskaran/design-mode — MCP visual editing for web
+   - bytedance/CodeLocator — Android view-to-source navigation
+   - kalil0321/rn-ave — Agent visual edit for React Native
+
+See LICENSE for the full Apache License, Version 2.0 text.

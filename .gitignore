@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build
+dist/
+build/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+
+# Android / Gradle (for examples and sdk)
+.gradle/
+local.properties
+*.apk
+*.aab
+.cxx/
+captures/
+
+# Runtime / temp
+tmp/
+.cache/
+device-labels.json
+
+# Test / coverage
+coverage/
