@@ -147,7 +147,6 @@ deviceY = (clickY - videoOffsetY) / videoDisplayHeight * deviceHeight
 |------|----------|
 | Cursor / Claude Code | MCP server |
 | android-cli | Inspector 後端可呼叫 `android layout` |
-| monkey-tester | Phase 5：Design Mode 完成後一鍵進入 monkey test |
 | Android Studio | `vscode://file` / `cursor://` 開啟原始碼 |
 
 ## 型別契約（草案）

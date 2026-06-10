@@ -35,6 +35,7 @@ captures/
 tmp/
 .cache/
 device-labels.json
+.omc/
 
 # Test / coverage
 coverage/

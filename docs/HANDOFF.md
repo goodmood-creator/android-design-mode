@@ -1,6 +1,6 @@
 # 交接狀態（HANDOFF）
 
-> 最後更新：2026-06-09 — **Phase 0–5 已完成（本地）**
+> 最後更新：2026-06-10 — **Phase 0–5.5 已完成（本地）**
 
 ## 專案狀態：可交付 MVP
 
@@ -20,8 +20,14 @@
 | undo | ✅ |
 | 語音輸入 | ✅ |
 | MCP（Cursor） | ✅ 見 [MCP_CURSOR_SETUP.md](MCP_CURSOR_SETUP.md) |
-| monkey-tester 停止 | ✅ |
 | demo-app E2E | ✅ |
+| 串流模式切換 + 自動偵測 | ✅ |
+| 視窗大小調整（滑桿 / 拖曳） | ✅ |
+| screencap 自適應迴圈（`ADM_SCREENCAP_FPS`） | ✅ |
+| 前端 API 錯誤處理 + health 檢查 | ✅ |
+
+> monkey-tester 整合已移除（Phase 5.5）。
+> `packages/stream/upstream` 有未 commit 的本地修改（emulator forward-tunnel、embed CSS）——需 commit 至 fork 並更新 submodule 指標，或於 fresh clone 後重套（見 [ROADMAP.md](ROADMAP.md) Phase 5.5）。
 
 ## 本地啟動
 

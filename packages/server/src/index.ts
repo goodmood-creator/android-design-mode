@@ -23,8 +23,6 @@ import { SessionManager } from './sessions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3847);
-const MONKEY_TESTER_PATH = process.env.MONKEY_TESTER_PATH ?? '/Users/Sai/Documents/pyProjects/monkey-tester';
-
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -355,20 +353,6 @@ app.post('/api/sessions/:id/input/text', async (req, res) => {
   }
 });
 
-app.get('/api/integrations/monkey-tester', (_req, res) => {
-  res.json({
-    path: MONKEY_TESTER_PATH,
-    startCommand: `python3 ${path.join(MONKEY_TESTER_PATH, 'main.py')}`,
-    stopFile: '/tmp/monkey_stop',
-  });
-});
-
-app.post('/api/integrations/monkey-tester/stop', async (_req, res) => {
-  const { writeFile } = await import('node:fs/promises');
-  await writeFile('/tmp/monkey_stop', `stop-${Date.now()}\n`, 'utf8');
-  res.json({ ok: true, stopFile: '/tmp/monkey_stop' });
-});
-
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws/stream' });
 const activeStreams = new Map<string, ScreencapStream>();
@@ -385,7 +369,8 @@ wss.on('connection', async (socket, req) => {
     const size = await getDeviceSize(deviceId);
     socket.send(JSON.stringify({ type: 'ready', deviceId, deviceSize: size }));
 
-    const stream = new ScreencapStream({ deviceId, fps: 8 });
+    const screencapFps = Number(process.env.ADM_SCREENCAP_FPS ?? 5);
+    const stream = new ScreencapStream({ deviceId, fps: screencapFps });
     activeStreams.set(deviceId, stream);
     stream.start(socket);
 
@@ -405,6 +390,16 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(webDist, 'index.html'), (err) => {
     if (err) res.status(404).json({ error: 'Web UI not built. Run npm run build -w @adm/web' });
   });
+});
+
+server.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(
+      `Port ${PORT} 已被佔用。請執行: npm run free-port -- ${PORT}  或  lsof -ti tcp:${PORT} | xargs kill`,
+    );
+    process.exit(1);
+  }
+  throw err;
 });
 
 server.listen(PORT, () => {

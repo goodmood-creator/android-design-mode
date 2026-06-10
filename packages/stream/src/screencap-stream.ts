@@ -11,8 +11,11 @@ export interface ScreencapStreamOptions {
  * ADB screencap-based stream. Works with emulators without scrcpy-server.
  * ws-scrcpy-web can be used as an optional upgrade for lower latency H.264.
  */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class ScreencapStream {
-  private timer: NodeJS.Timeout | null = null;
   private running = false;
 
   constructor(private readonly options: ScreencapStreamOptions) {}
@@ -20,33 +23,36 @@ export class ScreencapStream {
   start(socket: WebSocket): void {
     if (this.running) return;
     this.running = true;
-    const intervalMs = Math.max(50, Math.floor(1000 / (this.options.fps ?? 8)));
+    const minIntervalMs = Math.max(100, Math.floor(1000 / (this.options.fps ?? 5)));
 
-    const tick = async () => {
-      if (!this.running || socket.readyState !== socket.OPEN) return;
-      try {
-        const png = await runAdbBinary(this.options.deviceId, ['exec-out', 'screencap', '-p']);
-        socket.send(
-          JSON.stringify({
-            type: 'frame',
-            format: 'png',
-            data: png.toString('base64'),
-            timestamp: Date.now(),
-          }),
-        );
-      } catch (error) {
-        this.options.onError?.(error instanceof Error ? error : new Error(String(error)));
+    const loop = async () => {
+      while (this.running && socket.readyState === socket.OPEN) {
+        const started = Date.now();
+        try {
+          const png = await runAdbBinary(this.options.deviceId, ['exec-out', 'screencap', '-p']);
+          if (socket.readyState === socket.OPEN) {
+            socket.send(
+              JSON.stringify({
+                type: 'frame',
+                format: 'png',
+                data: png.toString('base64'),
+                timestamp: Date.now(),
+              }),
+            );
+          }
+        } catch (error) {
+          this.options.onError?.(error instanceof Error ? error : new Error(String(error)));
+        }
+        const elapsed = Date.now() - started;
+        await sleep(Math.max(0, minIntervalMs - elapsed));
       }
     };
 
-    void tick();
-    this.timer = setInterval(() => void tick(), intervalMs);
+    void loop();
   }
 
   stop(): void {
     this.running = false;
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
   }
 }
 

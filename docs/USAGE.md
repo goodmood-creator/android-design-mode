@@ -35,17 +35,24 @@ npm run dev:server
 
 Web 側欄會顯示 **NL 編輯 (LLM)**。未設定時使用啟發式規則。
 
-## 高清串流
+## 串流模式
+
+| 模式 | 說明 |
+|------|------|
+| **screencap 備援** | 不需額外服務；adb `screencap` 自適應輪詢（`ADM_SCREENCAP_FPS`，預設 5） |
+| **ws-scrcpy embed** | H.264 高清串流，需另開終端 `npm run dev:stream`（:8000） |
 
 ```bash
 npm run dev:stream   # :8000
-# Web 切換 ws-scrcpy embed + 操作模式
 ```
+
+- 工具列按鈕可隨時切換兩種模式；前端每 5 秒輪詢 `/api/stream-status`，ws-scrcpy 啟動後自動偵測。
+- embed 模式下「操作」直接作用於 iframe；Design Mode 仍由覆層攔截點選。
+
+## 視窗大小
+
+工具列「大小」滑桿或拖曳畫面右下角把手可調整模擬器顯示寬度（240–720px，依裝置比例等比縮放），設定存於 localStorage。
 
 ## Cursor Agent
 
 見 [MCP_CURSOR_SETUP.md](MCP_CURSOR_SETUP.md)。
-
-## Monkey Test
-
-側欄顯示啟動指令；**停止 Monkey** 寫入 `/tmp/monkey_stop`。

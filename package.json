@@ -12,7 +12,10 @@
     "packages/mcp"
   ],
   "scripts": {
-    "dev": "npm run dev -w @adm/server & npm run dev -w @adm/web",
+    "free-port": "node scripts/free-port.mjs",
+    "ensure-ws-adb": "node scripts/ensure-ws-scrcpy-adb.mjs",
+    "ensure-ws-deps": "node scripts/ensure-ws-scrcpy-adb.mjs",
+    "dev": "npm run dev -w @adm/server & npm run dev:stream & npm run dev -w @adm/web",
     "dev:stream": "npm run dev -w @adm/stream",
     "dev:server": "npm run dev -w @adm/server",
     "dev:web": "npm run dev -w @adm/web",

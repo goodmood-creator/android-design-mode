@@ -2,9 +2,35 @@ import type { PatchProposal, SourceLocation, StreamSession, UiElement } from '@a
 
 const API = '/api';
 
+async function parseJsonResponse<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  if (!text.trim()) {
+    if (res.status === 502 || res.status === 504 || res.status === 0) {
+      throw new Error('後端服務未啟動，請執行 npm run dev 或 npm run dev:server（:3847）');
+    }
+    throw new Error(`後端回傳空內容（HTTP ${res.status || '無法連線'}）`);
+  }
+  let data: T;
+  try {
+    data = JSON.parse(text) as T;
+  } catch {
+    throw new Error(`後端回應非 JSON：${text.slice(0, 120)}`);
+  }
+  if (!res.ok) {
+    const err = (data as { error?: string }).error ?? `HTTP ${res.status}`;
+    throw new Error(err);
+  }
+  return data;
+}
+
+export async function fetchHealth(): Promise<{ ok: boolean }> {
+  const res = await fetch(`${API}/health`);
+  return parseJsonResponse(res);
+}
+
 export async function fetchDevices(): Promise<Array<{ id: string; state: string }>> {
   const res = await fetch(`${API}/devices`);
-  const data = await res.json();
+  const data = await parseJsonResponse<{ devices?: Array<{ id: string; state: string }> }>(res);
   return data.devices ?? [];
 }
 
@@ -17,7 +43,7 @@ export async function createSession(deviceId: string): Promise<{
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ deviceId }),
   });
-  return res.json();
+  return parseJsonResponse(res);
 }
 
 export async function configureSession(
@@ -59,7 +85,7 @@ export async function hitTest(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ x, y, display, multi }),
   });
-  return res.json();
+  return parseJsonResponse(res);
 }
 
 export async function mapToSource(
@@ -72,7 +98,7 @@ export async function mapToSource(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ resourceId, contentDesc }),
   });
-  const data = await res.json();
+  const data = await parseJsonResponse<{ locations?: SourceLocation[] }>(res);
   return data.locations ?? [];
 }
 
@@ -82,7 +108,7 @@ export async function proposePatch(sessionId: string, instruction: string): Prom
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ instruction }),
   });
-  return res.json();
+  return parseJsonResponse(res);
 }
 
 export async function setFrozen(sessionId: string, frozen: boolean): Promise<void> {
@@ -106,7 +132,7 @@ export async function regionSelect(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ x1, y1, x2, y2, display }),
   });
-  return res.json();
+  return parseJsonResponse(res);
 }
 
 export async function applyPatch(
@@ -123,30 +149,17 @@ export async function applyPatch(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ patchId, rebuild }),
   });
-  return res.json();
+  return parseJsonResponse(res);
 }
 
 export async function fetchLlmStatus(): Promise<{ enabled: boolean; model: string }> {
   const res = await fetch(`${API}/llm-status`);
-  return res.json();
-}
-
-export async function fetchMonkeyInfo(): Promise<{
-  path: string;
-  startCommand: string;
-  stopFile: string;
-}> {
-  const res = await fetch(`${API}/integrations/monkey-tester`);
-  return res.json();
-}
-
-export async function stopMonkeyTest(): Promise<void> {
-  await fetch(`${API}/integrations/monkey-tester/stop`, { method: 'POST' });
+  return parseJsonResponse(res);
 }
 
 export async function undoPatch(sessionId: string): Promise<{ undone: boolean }> {
   const res = await fetch(`${API}/sessions/${sessionId}/undo`, { method: 'POST' });
-  return res.json();
+  return parseJsonResponse(res);
 }
 
 export async function sendTap(

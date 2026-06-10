@@ -10,6 +10,7 @@
 | 3 | 原始碼索引 | ✅ 完成 |
 | 4 | 自然語言調整 | ✅ 完成（啟發式 + 可選 LLM） |
 | 5 | 體驗打磨 | ✅ 完成 |
+| 5.5 | 串流體驗強化 | ✅ 完成 |
 
 > GitHub 發布需人工 `git push`。
 
@@ -50,6 +51,17 @@
 - [x] 語音輸入（Web Speech API）
 - [x] undo
 - [x] 框選
-- [x] monkey-tester 停止整合
 - [x] demo-app、sdk-android stub
 - [x] [USAGE.md](USAGE.md)、[MCP_CURSOR_SETUP.md](MCP_CURSOR_SETUP.md)
+
+> monkey-tester 整合已於 Phase 5.5 移除（回歸核心 Design Mode 體驗）。
+
+## Phase 5.5 — 串流體驗強化 ✅
+
+- [x] 串流模式切換按鈕 + `/api/stream-status` 自動偵測（5s 輪詢）
+- [x] 模擬器視窗大小調整（滑桿 + 拖曳把手，localStorage 持久化）
+- [x] screencap 自適應串流迴圈（取代 setInterval，避免疊幀；`ADM_SCREENCAP_FPS`）
+- [x] 前端 API 錯誤處理（`parseJsonResponse`、`/api/health` 啟動檢查）
+- [x] dev 體驗：`free-port`、`ensure-ws-adb`、EADDRINUSE 提示、macOS upstream Node 處理
+- [x] upstream：emulator forward-tunnel 修正、embed iframe 尺寸 CSS（submodule 本地修改）
+- [x] 移除 monkey-tester 整合（API、UI、env）

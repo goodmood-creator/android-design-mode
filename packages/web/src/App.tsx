@@ -5,22 +5,49 @@ import {
   configureSession,
   createSession,
   fetchDevices,
+  fetchHealth,
   hitTest,
   proposePatch,
   regionSelect,
   fetchLlmStatus,
-  fetchMonkeyInfo,
   sendSwipe as apiSwipe,
   sendTap as apiTap,
   sendText as apiSendText,
   setFrozen,
-  stopMonkeyTest,
   undoPatch,
   type DisplayRect,
   type HitTestResult,
 } from './api';
 
-const WS_SCRCPY_URL = import.meta.env.VITE_WS_SCRCPY_URL ?? 'http://localhost:8000';
+function wsScrcpyBaseUrl(): string {
+  if (import.meta.env.VITE_WS_SCRCPY_URL) return import.meta.env.VITE_WS_SCRCPY_URL;
+  if (typeof window !== 'undefined') {
+    return `http://${window.location.hostname}:8000`;
+  }
+  return 'http://127.0.0.1:8000';
+}
+const VIEWPORT_WIDTH_KEY = 'adm-viewport-width';
+const VIEWPORT_MIN = 240;
+const VIEWPORT_MAX = 720;
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
+function loadViewportWidth(): number {
+  try {
+    const raw = localStorage.getItem(VIEWPORT_WIDTH_KEY);
+    if (!raw) return 360;
+    return clamp(parseInt(raw, 10) || 360, VIEWPORT_MIN, VIEWPORT_MAX);
+  } catch {
+    return 360;
+  }
+}
+
+function viewportHeightFor(width: number, device: { width: number; height: number }): number {
+  if (device.width <= 0) return Math.round(width * (2400 / 1080));
+  return Math.round((width * device.height) / device.width);
+}
 
 function boundsToStyle(
   bounds: [number, number, number, number],
@@ -44,7 +71,6 @@ export default function App() {
   const [designMode, setDesignMode] = useState(false);
   const [inputText, setInputText] = useState('');
   const [llmEnabled, setLlmEnabled] = useState(false);
-  const [monkeyInfo, setMonkeyInfo] = useState<{ startCommand: string } | null>(null);
   const [listening, setListening] = useState(false);
   const [frozen, setFrozenState] = useState(false);
   const [selected, setSelected] = useState<UiElement[]>([]);
@@ -63,8 +89,12 @@ export default function App() {
   const controlStart = useRef<{ x: number; y: number } | null>(null);
   const [useEmbed, setUseEmbed] = useState(false);
   const [embedAvailable, setEmbedAvailable] = useState<boolean | null>(null);
+  const [embedEpoch, setEmbedEpoch] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(loadViewportWidth);
+  const [resizing, setResizing] = useState(false);
 
   const shellRef = useRef<HTMLDivElement>(null);
+  const resizeStart = useRef<{ x: number; startWidth: number } | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [display, setDisplay] = useState<DisplayRect>({
     offsetX: 0,
@@ -78,14 +108,14 @@ export default function App() {
     const img = imgRef.current;
     if (!shell) return;
     const rect = shell.getBoundingClientRect();
-    if (useEmbed) {
+    if (useEmbed || !img) {
       setDisplay({
         offsetX: 0,
         offsetY: 0,
         displayWidth: rect.width,
         displayHeight: rect.height,
       });
-    } else if (img) {
+    } else {
       const imgRect = img.getBoundingClientRect();
       setDisplay({
         offsetX: imgRect.left - rect.left,
@@ -96,27 +126,108 @@ export default function App() {
     }
   }, [useEmbed]);
 
+  const refreshStreamStatus = useCallback(async (): Promise<boolean> => {
+    try {
+      const r = await fetch('/api/stream-status');
+      const text = await r.text();
+      if (!text.trim()) {
+        setEmbedAvailable(false);
+        return false;
+      }
+      const data = JSON.parse(text) as { available: boolean };
+      setEmbedAvailable(data.available);
+      return data.available;
+    } catch {
+      setEmbedAvailable(false);
+      return false;
+    }
+  }, []);
+
+  const viewportHeight = viewportHeightFor(viewportWidth, deviceSize);
+  const streamSizeStyle: React.CSSProperties = {
+    width: viewportWidth,
+    height: viewportHeight,
+  };
+  const streamMediaStyle: React.CSSProperties = {
+    ...streamSizeStyle,
+    border: 0,
+    display: 'block',
+    objectFit: 'contain',
+    background: '#111',
+  };
+  const embedIframeStyle: React.CSSProperties = {
+    width: '100%',
+    height: '100%',
+    border: 0,
+    display: 'block',
+    background: '#111',
+  };
+
+  const setViewportWidthPersisted = useCallback((width: number) => {
+    const w = clamp(Math.round(width), VIEWPORT_MIN, VIEWPORT_MAX);
+    setViewportWidth(w);
+    try {
+      localStorage.setItem(VIEWPORT_WIDTH_KEY, String(w));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
-    fetchDevices()
+    measureDisplay();
+  }, [measureDisplay, viewportWidth, viewportHeight, sessionId]);
+
+  useEffect(() => {
+    if (!resizing) return;
+    const onMove = (e: PointerEvent) => {
+      if (!resizeStart.current) return;
+      const dx = e.clientX - resizeStart.current.x;
+      setViewportWidthPersisted(resizeStart.current.startWidth + dx);
+    };
+    const onUp = () => {
+      resizeStart.current = null;
+      setResizing(false);
+      measureDisplay();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [resizing, setViewportWidthPersisted, measureDisplay]);
+
+  function onResizeHandleDown(e: React.PointerEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    resizeStart.current = { x: e.clientX, startWidth: viewportWidth };
+    setResizing(true);
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  useEffect(() => {
+    fetchHealth()
+      .then(() => fetchDevices())
       .then((list) => {
         setDevices(list);
         if (list[0]) setDeviceId(list[0].id);
+        setStatus(list.length ? '選擇裝置並建立 session' : '未偵測到 adb 裝置');
       })
-      .catch((e) => setStatus(`adb 錯誤: ${e}`));
+      .catch((e) =>
+        setStatus(e instanceof Error ? e.message : `連線錯誤: ${String(e)}`),
+      );
 
-    fetch('/api/stream-status')
-      .then((r) => r.json())
-      .then((data: { available: boolean }) => setEmbedAvailable(data.available))
-      .catch(() => setEmbedAvailable(false));
+    void refreshStreamStatus().then((ok) => {
+      if (ok) setUseEmbed(true);
+    });
+    const poll = window.setInterval(() => void refreshStreamStatus(), 5000);
 
     fetchLlmStatus()
       .then((s) => setLlmEnabled(s.enabled))
       .catch(() => setLlmEnabled(false));
 
-    fetchMonkeyInfo()
-      .then((m) => setMonkeyInfo(m))
-      .catch(() => setMonkeyInfo(null));
-  }, []);
+    return () => window.clearInterval(poll);
+  }, [refreshStreamStatus]);
 
   useEffect(() => {
     const ro = new ResizeObserver(() => measureDisplay());
@@ -151,6 +262,7 @@ export default function App() {
     setDeviceSize(state.session.deviceSize);
     setSelected([]);
     setSources([]);
+    if (useEmbed) setEmbedEpoch((n) => n + 1);
     setStatus(`已連線 ${deviceId}`);
   }
 
@@ -313,7 +425,10 @@ export default function App() {
     setFrozenState(next);
   }
 
-  const embedSrc = deviceId ? `${WS_SCRCPY_URL}/embed.html?device=${encodeURIComponent(deviceId)}` : '';
+  const embedMaxSize = Math.max(viewportWidth, viewportHeight);
+  const embedSrc = deviceId
+    ? `${wsScrcpyBaseUrl()}/embed.html?device=${encodeURIComponent(deviceId)}&audio=false&maxSize=${embedMaxSize}`
+    : '';
 
   function isFullScreenChrome(el: UiElement): boolean {
     const [x1, y1, x2, y2] = el.bounds;
@@ -325,9 +440,25 @@ export default function App() {
 
   const highlights = selected.filter((el) => !isFullScreenChrome(el));
 
+  async function onToggleStreamMode() {
+    if (useEmbed) {
+      setUseEmbed(false);
+      setStatus('已切換 screencap 備援');
+      return;
+    }
+    const ok = await refreshStreamStatus();
+    if (!ok) {
+      setStatus('ws-scrcpy 未啟動，請執行 npm run dev:stream');
+      return;
+    }
+    setEmbedEpoch((n) => n + 1);
+    setUseEmbed(true);
+    setStatus('已切換 ws-scrcpy embed');
+  }
+
   function onEmbedError() {
     setUseEmbed(false);
-    setStatus('ws-scrcpy 未啟動，已切換為 screencap 備援（npm run dev:stream 可啟用高清串流）');
+    setStatus('ws-scrcpy 載入失敗，已切換為 screencap 備援');
   }
 
   return (
@@ -384,7 +515,8 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setUseEmbed((v) => !v)}
+            className={useEmbed ? 'active' : ''}
+            onClick={() => void onToggleStreamMode()}
             title={
               embedAvailable === false
                 ? '需另開終端執行 npm run dev:stream'
@@ -396,11 +528,28 @@ export default function App() {
           {embedAvailable === false && useEmbed && (
             <span className="status warn">ws-scrcpy 未運行 → 請 npm run dev:stream 或改用 screencap</span>
           )}
+          {embedAvailable === true && useEmbed && !sessionId && (
+            <span className="status warn">請先按「連線」以載入 embed 串流</span>
+          )}
           {!designMode && sessionId && (
             <span className="status">
               {useEmbed ? 'embed 模式：可直接在畫面上操作' : '點擊 / 拖曳滑動模擬器'}
             </span>
           )}
+          <label className="viewport-control">
+            大小
+            <input
+              type="range"
+              min={VIEWPORT_MIN}
+              max={VIEWPORT_MAX}
+              step={10}
+              value={viewportWidth}
+              onChange={(e) => setViewportWidthPersisted(Number(e.target.value))}
+            />
+            <span className="mono">
+              {viewportWidth}×{viewportHeight}
+            </span>
+          </label>
           <span className="status">{status}</span>
         </div>
 
@@ -419,22 +568,55 @@ export default function App() {
           </div>
         )}
 
-        <div className="stream-shell" ref={shellRef}>
-          {useEmbed && sessionId ? (
+        <div className="stream-shell" ref={shellRef} style={streamSizeStyle}>
+          {useEmbed && sessionId && embedAvailable ? (
             <iframe
+              key={`${deviceId}-${embedEpoch}-${viewportWidth}`}
               title="emulator"
               src={embedSrc}
-              style={{ width: 360, height: 780, border: 0, display: 'block', background: '#111' }}
+              style={embedIframeStyle}
+              allow="autoplay; fullscreen"
               onLoad={measureDisplay}
               onError={onEmbedError}
             />
+          ) : useEmbed && sessionId && embedAvailable === false ? (
+            <div
+              style={{
+                ...streamSizeStyle,
+                display: 'grid',
+                placeItems: 'center',
+                padding: 16,
+                color: '#aaa',
+                textAlign: 'center',
+              }}
+            >
+              ws-scrcpy 未啟動
+              <br />
+              <span className="mono" style={{ fontSize: 12 }}>
+                npm run dev:stream
+              </span>
+            </div>
           ) : sessionId ? (
-            <img ref={imgRef} alt="emulator" style={{ maxWidth: 360 }} onLoad={measureDisplay} />
+            <img ref={imgRef} alt="emulator" style={streamMediaStyle} onLoad={measureDisplay} />
           ) : (
-            <div style={{ width: 360, height: 780, display: 'grid', placeItems: 'center', color: '#666' }}>
+            <div
+              style={{
+                ...streamSizeStyle,
+                display: 'grid',
+                placeItems: 'center',
+                color: '#666',
+              }}
+            >
               請先連線
             </div>
           )}
+
+          <div
+            className="resize-handle"
+            title="拖曳調整模擬器大小"
+            onPointerDown={onResizeHandleDown}
+            role="presentation"
+          />
 
           {sessionId && !useEmbed && (
             <div
@@ -508,16 +690,6 @@ export default function App() {
             <pre className="mono">{loc.snippet}</pre>
           </div>
         ))}
-
-        {monkeyInfo && (
-          <>
-            <h3>Monkey Test</h3>
-            <p className="status mono">{monkeyInfo.startCommand}</p>
-            <button type="button" onClick={() => stopMonkeyTest().then(() => setStatus('已送出 monkey 停止信號'))}>
-              停止 Monkey
-            </button>
-          </>
-        )}
 
         <h3>NL 編輯 {llmEnabled ? '(LLM)' : '(啟發式)'}</h3>
         <label className="status" style={{ display: 'block', marginBottom: 8 }}>
